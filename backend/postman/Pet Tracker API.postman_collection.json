@@ -786,6 +786,287 @@
       ]
     },
     {
+      "name": "Assistant",
+      "description": "Pet Assistant (AI agent). Run the server with ASSISTANT_CLIENT=fake so replies are deterministic and no API key is needed.",
+      "item": [
+        {
+          "name": "Ask Assistant Without Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    {\"role\": \"user\", \"content\": \"What pets do I have?\"}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPath}}/assistant/",
+              "host": [
+                "{{baseUrl}}{{apiPath}}"
+              ],
+              "path": [
+                "assistant",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ask Assistant With Empty History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Response explains the messages error', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('messages');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPath}}/assistant/",
+              "host": [
+                "{{baseUrl}}{{apiPath}}"
+              ],
+              "path": [
+                "assistant",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ask Assistant With Assistant As Last Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Error says the last message must be from the user', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.messages.join(' ')).to.include('last message must be from the user');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    {\"role\": \"user\", \"content\": \"Hi\"},\n    {\"role\": \"assistant\", \"content\": \"Hello\"}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPath}}/assistant/",
+              "host": [
+                "{{baseUrl}}{{apiPath}}"
+              ],
+              "path": [
+                "assistant",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Pet For Assistant",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.environment.set('assistantPetName', 'Zorblax_' + Date.now());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Store assistant pet ID', function () {",
+                  "    pm.environment.set('assistantPetId', pm.response.json().id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{assistantPetName}}\",\n  \"species\": \"ferret\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPath}}/pets/",
+              "host": [
+                "{{baseUrl}}{{apiPath}}"
+              ],
+              "path": [
+                "pets",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ask Assistant About Pets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has reply, stop_reason and tool_calls', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.all.keys('reply', 'stop_reason', 'tool_calls');",
+                  "    pm.expect(jsonData.stop_reason).to.equal('end_turn');",
+                  "});",
+                  "",
+                  "pm.test('Reply mentions only the user\\'s pet', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    var name = pm.environment.get('assistantPetName');",
+                  "    pm.expect(jsonData.reply).to.include('You have 1 pet: ' + name + ' (ferret).');",
+                  "});",
+                  "",
+                  "pm.test('Assistant looked up the pets with the list_pets tool', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.tool_calls).to.deep.equal([{ name: 'list_pets', input: {}, is_error: false }]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    {\"role\": \"user\", \"content\": \"What pets do I have?\"}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPath}}/assistant/",
+              "host": [
+                "{{baseUrl}}{{apiPath}}"
+              ],
+              "path": [
+                "assistant",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Assistant Pet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPath}}/pets/{{assistantPetId}}/",
+              "host": [
+                "{{baseUrl}}{{apiPath}}"
+              ],
+              "path": [
+                "pets",
+                "{{assistantPetId}}",
+                ""
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Cleanup",
       "item": [
         {
