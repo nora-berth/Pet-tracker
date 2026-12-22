@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test as base } from '@playwright/test';
 import { LoginPage } from '../pages/login.page.js';
 
@@ -45,7 +46,8 @@ async function deleteUserViaAPI(token) {
 export const test = base.extend({
   testUser: async ({}, use) => {
     // Timestamp alone collides when parallel workers start in the same millisecond.
-    const uniqueId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    // randomUUID (not Math.random) because the value ends up in credentials.
+    const uniqueId = `${Date.now()}_${randomUUID().slice(0, 8)}`;
     const user = await createUserViaAPI({
       username: `e2e_user_${uniqueId}`,
       email: `e2e_${uniqueId}@test.com`,
