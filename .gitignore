@@ -50,6 +50,7 @@ allure-results-e2e/
 allure-report/
 playwright-report/
 test-results/
+backend/evals/assistant/results/
 
 # Environment
 *.env

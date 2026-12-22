@@ -25,6 +25,11 @@ cd backend
 python manage.py runserver   # http://localhost:8000
 ```
 
+`assistant.spec.js` also needs the deterministic fake assistant (`ASSISTANT_CLIENT=fake` in
+`backend/.env`, or `ASSISTANT_CLIENT=fake python manage.py runserver`). E2E tests must never
+call the real AI model: its answers vary and cost money. Real-model behaviour belongs in the eval
+suite (`backend/evals/assistant/`).
+
 Then from `e2e/`:
 
 ```bash

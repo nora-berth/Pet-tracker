@@ -57,6 +57,11 @@ npx playwright test --headed   # with browser visible
 # API tests (Newman/Postman)
 newman run "backend/postman/Pet Tracker API.postman_collection.json" \
   -e "backend/postman/Local Development.postman_environment.json"
+
+# Pet Assistant (AI agent) — run from backend/ with venv active
+ASSISTANT_CLIENT=fake python manage.py runserver           # deterministic fake model (E2E, Newman)
+python manage.py run_assistant_evals --client null --reps 1 # free grader sanity check (must score 0%)
+python manage.py run_assistant_evals                        # real-model evals: needs ANTHROPIC_API_KEY, costs money
 ```
 
 ## Test Conventions
@@ -78,6 +83,19 @@ newman run "backend/postman/Pet Tracker API.postman_collection.json" \
   writing or editing any E2E test.
 - Allure reports are for E2E only and deploy to GitHub Pages in CI
 
+### Pet Assistant (AI agent)
+- Never call the real Claude API from pytest, Vitest, Playwright or Newman. Use the fakes in
+  `backend/pets/assistant/fakes.py`: `ScriptedClient` (unit tests: scripted responses, records
+  requests), `RuleBasedFakeClient` (`ASSISTANT_CLIENT=fake`: E2E/Newman), `NullClient` (eval
+  sanity baseline).
+- Access control lives in the tools (`pets/assistant/tools.py`), never in the prompt. Any new
+  tool needs tests proving it can't return another user's data, even when the model passes
+  another user's ids.
+- Tools are read-only. A tool that writes data needs a confirmation design and its own tests first.
+- Real-model behaviour is tested by the eval suite in `backend/evals/assistant/` (pass rate over
+  repeated trials, run manually or via the **Assistant Evals** workflow). Change the prompt, tools
+  or model → run the evals. New eval cases need a positive check (see its README).
+
 ### API Tests (Postman/Newman)
 - Collection: `backend/postman/Pet Tracker API.postman_collection.json`
 - Environment: `backend/postman/Local Development.postman_environment.json`
@@ -90,9 +108,16 @@ newman run "backend/postman/Pet Tracker API.postman_collection.json" \
 - Foreign keys use CASCADE delete — deleting a pet removes all its records
 - Related records are filterable by `?pet=<id>`
 - Frontend: React 19 + Vite + React Router; all API calls go through `frontend/src/services/api.js`
+- Pet Assistant: `POST /api/assistant/` runs a hand-written Claude tool-use loop
+  (`backend/pets/assistant/agent.py`) over read-only tools. Chat is stateless: the client sends
+  the whole history each time. Model is `claude-haiku-5-5` (setting `ASSISTANT_MODEL`).
 
 ## Pitfalls
 
 - E2E tests require the Django dev server to be running first
 - Activate venv before any `manage.py` or `pytest` command
 - Model changes require serializer updates — forgetting this breaks the API silently
+- E2E and Newman runs need the server started with `ASSISTANT_CLIENT=fake`; without it, the
+  assistant tests get 503 (no key) or non-deterministic real-model answers
+- `backend/requirements.txt` is UTF-16 LE with CRLF line endings — edit it with an
+  encoding-aware tool, not `echo >>` or a plain-text edit

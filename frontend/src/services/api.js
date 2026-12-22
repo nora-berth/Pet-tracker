@@ -108,4 +108,10 @@ export const sharingAPI = {
   unshare: (petId, shareId) => api.delete(`/pets/${petId}/share/${shareId}/`),
 };
 
+// Pet Assistant API (AI agent). Stateless: send the whole chat history every time,
+// oldest first, ending with the new user message: [{ role: 'user'|'assistant', content }]
+export const assistantAPI = {
+  send: (messages) => api.post('/assistant/', { messages }),
+};
+
 export default api;

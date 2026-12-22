@@ -1,0 +1,133 @@
+name: Assistant Evals
+
+# Runs the Pet Assistant eval suite against the real Claude API.
+# Manual only: it costs money (a few cents per run on Claude Haiku 5.5) and its result is a
+# pass RATE, not a deterministic pass/fail, so it is not part of the Build & Test gate.
+# Run it when you change the assistant's prompt, tools or model.
+# Requires the repository secret ANTHROPIC_API_KEY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      reps:
+        description: 'Trials per case'
+        default: '3'
+        required: true
+      threshold:
+        description: 'Minimum pass rate (0-1)'
+        default: '0.9'
+        required: true
+      tags:
+        description: 'Only run cases with these tags (comma-separated, empty = all)'
+        default: ''
+        required: false
+      model:
+        description: 'Model to evaluate (empty = ASSISTANT_MODEL default)'
+        default: ''
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  assistant-evals:
+    name: Assistant Evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: pet_tracker_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check API key is configured
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Add the ANTHROPIC_API_KEY repository secret to run the assistant evals."
+            exit 1
+          fi
+
+      - name: Sanity check - null baseline must score 0%
+        working-directory: ./backend
+        env:
+          DB_NAME: pet_tracker_db
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          DB_HOST: localhost
+          DB_PORT: 5432
+        run: |
+          # An agent that always answers "I don't know" must fail every case. If it doesn't,
+          # the graders are too lenient and the real pass rate below can't be trusted.
+          OUT=evals/assistant/results/null-baseline
+          python manage.py run_assistant_evals --client null --reps 1 --out "$OUT" || true
+          python -c "import json, sys; s = json.load(open('$OUT/summary.json')); sys.exit(0 if s['trials_graded'] > 0 and s['pass_rate'] == 0 else 1)" \
+            || { echo "::error::The null baseline passed a case (or didn't run); fix the graders before trusting the evals."; exit 1; }
+          echo "Null baseline failed every case, as expected."
+
+      - name: Run evals against Claude
+        id: evals
+        working-directory: ./backend
+        env:
+          DB_NAME: pet_tracker_db
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          DB_HOST: localhost
+          DB_PORT: 5432
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          INPUT_REPS: ${{ inputs.reps }}
+          INPUT_THRESHOLD: ${{ inputs.threshold }}
+          INPUT_TAGS: ${{ inputs.tags }}
+          INPUT_MODEL: ${{ inputs.model }}
+        run: |
+          python manage.py run_assistant_evals --client real \
+            --reps "$INPUT_REPS" --threshold "$INPUT_THRESHOLD" \
+            --tags "$INPUT_TAGS" --model "$INPUT_MODEL" \
+            --out evals/assistant/results/latest
+
+      - name: Add results to GitHub Step Summary
+        if: always()
+        run: |
+          SUMMARY=backend/evals/assistant/results/latest/summary.md
+          if [ -f "$SUMMARY" ]; then
+            cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Pet Assistant evals" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "No summary was produced. Check the job log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload eval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assistant-eval-results
+          path: backend/evals/assistant/results/
+          retention-days: 30
