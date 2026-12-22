@@ -5,6 +5,9 @@
 
 
 A pet health management application, including multi-layer test automation, CI/CD pipeline, and test reporting.
+It also has a small AI agent, the **Pet Assistant**, which answers questions about your pets' records using Claude. It's
+tested at every layer with fakes, plus an eval suite for the real model's behaviour
+([how it's tested](backend/evals/assistant/README.md)).
 Still a work in progress. Check out the [SETUP.md](SETUP.md) guide for detailed installation and configuration instructions.
 
 
@@ -27,12 +30,14 @@ The **Build & Test** gate job requires all four to pass before the pipeline is g
 - **Database**: PostgreSQL (Docker)
 - **Authentication**: DRF Token Authentication
 - **API**: RESTful
+- **AI agent**: Claude API (Anthropic Python SDK), Claude Haiku 5.5, hand-written tool-use loop
 
 ### Testing & QA
 - **Backend Testing**: Pytest
 - **Frontend Testing**: Vitest + React Testing Library
 - **E2E Testing**: Playwright (Chromium, Firefox, WebKit)
 - **API Testing**: Postman + Newman (CI)
+- **AI Evals**: pass-rate evals of the assistant against the real model (manual GitHub Actions workflow)
 - **Test Reporting**: Allure (for E2E) and Newman htmlextra (for API), both deployed to GitHub Pages
 - **CI/CD**: GitHub Actions
 
@@ -64,6 +69,7 @@ pet-tracker/
 │   ├── e2e-tests.yml
 │   ├── api-integration-tests.yml
 │   ├── build-and-test.yml
+│   ├── assistant-evals.yml
 │   └── deploy-reports.yml
 ├── backend/
 │   ├── config/
@@ -71,10 +77,15 @@ pet-tracker/
 │   │   ├── models.py
 │   │   ├── views.py
 │   │   ├── serializers.py
+│   │   ├── assistant/          # AI agent: tools, agent loop, prompt, fakes
+│   │   ├── management/commands/run_assistant_evals.py
 │   │   └── tests/
 │   │       ├── test_models.py
 │   │       ├── test_api.py
-│   │       └── test_auth_api.py
+│   │       ├── test_auth_api.py
+│   │       └── test_assistant_*.py
+│   ├── evals/assistant/        # eval cases, graders, runner
+
 │   ├── postman/
 │   │   ├── Pet Tracker API.postman_collection.json
 │   │   ├── Local Development.postman_environment.json
@@ -87,8 +98,10 @@ pet-tracker/
 │   ├── playwright.config.js
 │   ├── tests/
 │   │   ├── pet-management.spec.js
-│   │   └── auth.spec.js
+│   │   ├── auth.spec.js
+│   │   └── assistant.spec.js
 │   ├── pages/
+│   │   ├── assistant.page.js
 │   │   ├── login.page.js
 │   │   ├── signup.page.js
 │   │   ├── home.page.js
@@ -103,6 +116,9 @@ pet-tracker/
 │   ├── src/
 │   │   ├── App.test.jsx
 │   │   ├── components/
+│   │   │   ├── assistant/
+│   │   │   │   ├── AssistantChat.jsx
+│   │   │   │   └── AssistantChat.test.jsx
 │   │   │   ├── auth/
 │   │   │   │   ├── Login.jsx
 │   │   │   │   ├── Login.test.jsx
