@@ -1,8 +1,10 @@
 from rest_framework import viewsets, status
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import UserRateThrottle
+from django.conf import settings
 from django.db.models import Q
 from .models import Pet, WeightRecord, Vaccination, VetVisit, PetShare
 from .serializers import (
@@ -15,7 +17,9 @@ from .serializers import (
     LoginSerializer,
     UserSerializer,
     PetShareSerializer,
+    AssistantRequestSerializer,
 )
+from .assistant.agent import AssistantError, run_agent
 from .permissions import PetAccessPermission, IsShareOwner
 import logging
 
@@ -267,3 +271,47 @@ class VetVisitViewSet(viewsets.ModelViewSet):
         from rest_framework.exceptions import PermissionDenied
 
         raise PermissionDenied("You do not have permission to add records to this pet.")
+
+
+# Pet Assistant (AI agent)
+
+
+class AssistantRateThrottle(UserRateThrottle):
+    """Per-user rate limit for the assistant: each request costs money, so cap it."""
+
+    scope = "assistant"
+
+    def get_rate(self):
+        # Read at request time (not import time) so tests can override the setting.
+        return settings.ASSISTANT_RATE_LIMIT
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@throttle_classes([AssistantRateThrottle])
+def assistant_chat(request):
+    """
+    Ask the Pet Assistant a question about your pets.
+
+    POST /api/assistant/
+    Headers: Authorization: Token <token>
+    Body: {messages: [{role: "user"|"assistant", content: str}, ...]}  (oldest first, ends with user)
+    Returns: {reply, stop_reason, tool_calls: [{name, input, is_error}]}
+    Errors: 400 invalid body, 401 no token, 429 rate limited, 502 Claude API failed, 503 not configured
+    """
+    serializer = AssistantRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        result = run_agent(request.user, serializer.validated_data["messages"])
+    except AssistantError as exc:
+        return Response({"detail": exc.user_message}, status=exc.status_code)
+
+    return Response(
+        {
+            "reply": result.reply,
+            "stop_reason": result.stop_reason,
+            "tool_calls": result.tool_calls,
+        },
+        status=status.HTTP_200_OK,
+    )
