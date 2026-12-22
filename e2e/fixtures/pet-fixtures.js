@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test as authTest } from './auth-fixtures.js';
 import { createPetViaAPI, createVaccinationViaAPI, deletePetViaAPI } from '../helpers/api-helpers.js';
 
@@ -15,7 +16,7 @@ export const test = authTest.extend({
   testPet: async ({ testUser }, use) => {
     // Setup: Create pet using testUser's token
     const pet = await createPetViaAPI({
-      name: `TestPet_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: `TestPet_${Date.now()}_${randomUUID().slice(0, 8)}`,
       species: 'dog',
       breed: 'Test Breed',
     }, testUser.token);
@@ -36,7 +37,7 @@ export const test = authTest.extend({
    */
   petWithVaccinationDue: async ({ testUser }, use) => {
     const pet = await createPetViaAPI({
-      name: `VaxPet_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: `VaxPet_${Date.now()}_${randomUUID().slice(0, 8)}`,
       species: 'cat',
     }, testUser.token);
     const vaccination = await createVaccinationViaAPI({
