@@ -5,9 +5,10 @@
 
 
 A pet health management application, including multi-layer test automation, CI/CD pipeline, and test reporting.
-It also has a small AI agent, the **Pet Assistant**, which answers questions about your pets' records using Claude. It's
+It also has a small AI agent which answers questions about pets' records. It's
 tested at every layer with fakes, plus an eval suite for the real model's behaviour
 ([how it's tested](backend/evals/assistant/README.md)).
+
 Still a work in progress. Check out the [SETUP.md](SETUP.md) guide for detailed installation and configuration instructions.
 
 
@@ -77,14 +78,14 @@ pet-tracker/
 │   │   ├── models.py
 │   │   ├── views.py
 │   │   ├── serializers.py
-│   │   ├── assistant/          # AI agent: tools, agent loop, prompt, fakes
+│   │   ├── assistant/
 │   │   ├── management/commands/run_assistant_evals.py
 │   │   └── tests/
 │   │       ├── test_models.py
 │   │       ├── test_api.py
 │   │       ├── test_auth_api.py
 │   │       └── test_assistant_*.py
-│   ├── evals/assistant/        # eval cases, graders, runner
+│   ├── evals/assistant/
 
 │   ├── postman/
 │   │   ├── Pet Tracker API.postman_collection.json
