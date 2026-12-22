@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { authAPI } from '../../services/api';
 import './Navbar.css';
@@ -24,6 +24,15 @@ const Navbar = () => {
       <div className="navbar-container">
         <div className="navbar-brand">
           <h1>Pet Tracker</h1>
+        </div>
+
+        <div className="navbar-links">
+          <NavLink to="/" end className="navbar-link">
+            My Pets
+          </NavLink>
+          <NavLink to="/assistant" className="navbar-link">
+            Pet Assistant
+          </NavLink>
         </div>
 
         <div className="navbar-user">
