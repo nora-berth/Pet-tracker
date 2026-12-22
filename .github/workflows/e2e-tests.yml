@@ -86,6 +86,8 @@ jobs:
           DB_PASSWORD: postgres
           DB_HOST: localhost
           DB_PORT: 5432
+          # Deterministic fake assistant: no API key, no cost (see backend/pets/assistant/fakes.py)
+          ASSISTANT_CLIENT: fake
         run: |
           python manage.py runserver &
           sleep 5
