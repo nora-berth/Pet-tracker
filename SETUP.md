@@ -28,6 +28,10 @@ python manage.py migrate
 python manage.py runserver  # Runs on http://localhost:8000
 ```
 
+The Pet Assistant page works without an API key: `.env.example` sets `ASSISTANT_CLIENT=fake`, a
+built-in stand-in that gives fixed answers. To use the real model, add your Anthropic API key to
+`backend/.env` and set `ASSISTANT_CLIENT=real`.
+
 ### 4. Frontend Setup
 ```bash
 cd frontend
@@ -55,6 +59,8 @@ npm test           # Run tests
 ```
 
 ### E2E Tests
+Start the backend with `ASSISTANT_CLIENT=fake` (the `.env.example` default) so the assistant tests
+get deterministic answers.
 ```bash
 cd e2e
 npx playwright test                 # Run all E2E tests
@@ -62,6 +68,14 @@ npx playwright test --headed        # With browser visible
 npx playwright test --debug         # Debug mode
 npx playwright show-report          # View HTML report
 ```
+
+### Pet Assistant Evals (real model)
+```bash
+cd backend
+python manage.py run_assistant_evals --client null --reps 1  # free sanity check
+python manage.py run_assistant_evals                         # needs ANTHROPIC_API_KEY; a few cents per run
+```
+See [backend/evals/assistant/README.md](backend/evals/assistant/README.md).
 
 ### View E2E Allure Report Locally
 ```bash

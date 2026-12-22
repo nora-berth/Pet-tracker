@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
@@ -177,3 +178,45 @@ class PetListSerializer(serializers.ModelSerializer):
             return 'owner'
         share = obj.shares.filter(shared_with=request.user).first()
         return share.role if share else None
+
+# Pet Assistant (request validation only — the assistant has no model of its own)
+
+
+class AssistantMessageSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=['user', 'assistant'])
+    content = serializers.CharField(trim_whitespace=True)
+
+    def validate(self, attrs):
+        # User messages and assistant replies have separate limits: the client resends the
+        # assistant's own replies, which may be longer than anything a user may type.
+        if attrs['role'] == 'user':
+            limit = settings.ASSISTANT_MAX_MESSAGE_CHARS
+        else:
+            limit = settings.ASSISTANT_MAX_REPLY_CHARS
+        if len(attrs['content']) > limit:
+            raise serializers.ValidationError(
+                {'content': [f"Message is too long (max {limit} characters)."]}
+            )
+        return attrs
+
+
+class AssistantRequestSerializer(serializers.Serializer):
+    """
+    The chat history, oldest first. The client keeps the history (stateless chat) and sends
+    it on every request; it must alternate user/assistant and end with the new user message.
+    """
+
+    messages = AssistantMessageSerializer(many=True, allow_empty=False)
+
+    def validate_messages(self, messages):
+        limit = settings.ASSISTANT_MAX_MESSAGES
+        if len(messages) > limit:
+            raise serializers.ValidationError(f"Too many messages (max {limit}). Start a new chat.")
+        if messages[0]['role'] != 'user':
+            raise serializers.ValidationError("The first message must be from the user.")
+        if messages[-1]['role'] != 'user':
+            raise serializers.ValidationError("The last message must be from the user.")
+        for previous, current in zip(messages, messages[1:]):
+            if previous['role'] == current['role']:
+                raise serializers.ValidationError("Messages must alternate between user and assistant.")
+        return messages

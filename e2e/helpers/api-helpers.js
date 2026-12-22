@@ -114,6 +114,27 @@ export async function createWeightRecordViaAPI(weightData, token = null) {
 }
 
 /**
+ * Create a vaccination record via API
+ * @param {Object} vaccinationData - pet, vaccine_name, date_administered, due_date, ...
+ * @param {string} token - Optional auth token (falls back to cached token)
+ * @returns {Promise<Object>} Created vaccination record
+ */
+export async function createVaccinationViaAPI(vaccinationData, token = null) {
+  const headers = await getAuthHeaders(token);
+  const response = await fetch(`${API_BASE_URL}/vaccinations/`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(vaccinationData),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to create vaccination: ${response.statusText}`);
+  }
+
+  return await response.json();
+}
+
+/**
  * Get all pets via API
  * @param {string} token - Optional auth token (falls back to cached token)
  * @returns {Promise<Array>} Array of pets

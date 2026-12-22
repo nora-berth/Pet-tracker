@@ -11,6 +11,7 @@ import EditPet from './components/pets/EditPet';
 import AddWeightRecord from './components/pets/AddWeightRecord';
 import AddVaccination from './components/pets/AddVaccination';
 import AddVetVisit from './components/pets/AddVetVisit';
+import AssistantChat from './components/assistant/AssistantChat';
 import './App.css';
 
 function App() {
@@ -38,6 +39,7 @@ function App() {
                       <Route path="/pets/:id/edit" element={<EditPet />} />
                       <Route path="/pets/:petId/add-vaccination" element={<AddVaccination />} />
                       <Route path="/pets/:petId/add-vet-visit" element={<AddVetVisit />} />
+                      <Route path="/assistant" element={<AssistantChat />} />
                     </Routes>
                   </main>
                 </ProtectedRoute>
