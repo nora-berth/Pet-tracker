@@ -141,3 +141,20 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
 }
+
+# Pet Assistant (Claude-powered agent) — see pets/assistant/
+# ASSISTANT_CLIENT: 'real' calls the Claude API (needs ANTHROPIC_API_KEY);
+# 'fake' uses a deterministic rule-based stand-in (E2E, Newman, local dev without a key).
+ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')
+ASSISTANT_CLIENT = config('ASSISTANT_CLIENT', default='real')
+ASSISTANT_MODEL = config('ASSISTANT_MODEL', default='claude-haiku-5-5')
+ASSISTANT_EFFORT = config('ASSISTANT_EFFORT', default='low')
+ASSISTANT_MAX_TOKENS = config('ASSISTANT_MAX_TOKENS', default=16000, cast=int)
+ASSISTANT_MAX_ITERATIONS = config('ASSISTANT_MAX_ITERATIONS', default=5, cast=int)
+ASSISTANT_TIMEOUT_SECONDS = config('ASSISTANT_TIMEOUT_SECONDS', default=30, cast=int)
+ASSISTANT_RATE_LIMIT = config('ASSISTANT_RATE_LIMIT', default='30/min')
+ASSISTANT_MAX_MESSAGES = 20
+ASSISTANT_MAX_MESSAGE_CHARS = 2000  # user messages
+# Assistant replies. The agent caps every reply to this, and the API accepts assistant messages
+# up to it, so any reply the server returns can be sent back in the (stateless) history.
+ASSISTANT_MAX_REPLY_CHARS = 8000
